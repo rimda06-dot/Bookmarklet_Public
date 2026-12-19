@@ -6,14 +6,6 @@
       throw new TypeError("전달받은 본문 DOM이 올바르지 않아.");
     }
 
-    const text = sourceBody.innerText.trim();
-    if (!text) {
-      throw new Error("본문 내용이 비어 있어.");
-    }
-    if (/ISBN|발행인/i.test(text)) {
-      throw new Error("ISBN 또는 발행인 정보가 포함된 페이지는 제외했어.");
-    }
-
     const clone = sourceBody.cloneNode(true);
     const removeAttrs = [
       "data-p-id",
