@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  window.ExternalXhtmlProcessor = function (sourceBody) {
+  window.ExternalXhtmlProcessor = function (sourceBody, sourceTitle) {
     if (!(sourceBody instanceof Element)) {
       throw new TypeError("전달받은 본문 DOM이 올바르지 않아.");
     }
@@ -44,7 +44,7 @@
       }
     });
 
-    const title = (document.title || "본문").trim() || "본문";
+    const title = (sourceTitle || document.title || "본문").trim() || "본문";
 
     const escapeXml = value => String(value)
       .replace(/&/g, "&amp;")
