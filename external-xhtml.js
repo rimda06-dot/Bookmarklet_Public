@@ -1,15 +1,17 @@
 (() => {
   "use strict";
 
+  const pages = [];
+
   window.ExternalXhtmlProcessor = function (sourceBody, viewerCssText, originalCssText) {
     if (!(sourceBody instanceof Element)) {
-      throw new TypeError("전달받은 본문 DOM이 올바르지 않아.");
+      throw new TypeError("전달받은 본문 요소가 올바르지 않아.");
     }
     if (typeof viewerCssText !== "string" || !viewerCssText.trim()) {
-      throw new TypeError("뷰어 CSS 원문이 전달되지 않았어.");
+      throw new TypeError("표시 CSS 원문이 전달되지 않았어.");
     }
     if (typeof originalCssText !== "string" || !originalCssText.trim()) {
-      throw new TypeError("원본 CSS 원문이 전달되지 않았어.");
+      throw new TypeError("기본 CSS 원문이 전달되지 않았어.");
     }
 
     const readCssRules = cssText => {
@@ -20,7 +22,7 @@
       try {
         return [...style.sheet.cssRules];
       } catch (error) {
-        throw new Error("CSS를 분석하지 못했어: " + error.message);
+        throw new Error("CSS 분석 실패: " + error.message);
       } finally {
         style.remove();
       }
@@ -44,7 +46,7 @@
     collectViewerProperties(viewerRules);
 
     if (!viewerProperties.size) {
-      throw new Error("전달된 CSS에서 속성을 확인하지 못했어.");
+      throw new Error("표시 CSS에서 선언 속성을 찾지 못했어.");
     }
 
     const hasOriginalFontSize = element => {
@@ -118,25 +120,14 @@
       '<body>\r\n' + bodyHtml + '\r\n</body>\r\n' +
       '</html>';
 
-    const filename = title.replace(/[\\\\/:*?"<>|]/g, "_") + ".xhtml";
-    const url = URL.createObjectURL(
-      new Blob([xhtml], { type: "application/xhtml+xml;charset=utf-8" })
-    );
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 3000);
-
-    return {
-      success: true,
+    const page = {
+      index: pages.length + 1,
+      title,
+      xhtml,
+      originalCssText,
+      viewerCssText,
       paragraphCount: clone.querySelectorAll("p").length,
       elementCount: clone.querySelectorAll("*").length,
-      filename,
-      viewerCssLength: viewerCssText.length,
-      originalCssLength: originalCssText.length,
       removedViewerPropertyCount,
       removedOriginalFontSizeCount,
       preservedDataAttributeCount: elements.reduce(
@@ -144,5 +135,28 @@
         0
       )
     };
+
+    pages.push(page);
+
+    return {
+      success: true,
+      pageIndex: page.index,
+      title: page.title,
+      paragraphCount: page.paragraphCount,
+      elementCount: page.elementCount,
+      removedViewerPropertyCount: page.removedViewerPropertyCount,
+      removedOriginalFontSizeCount: page.removedOriginalFontSizeCount,
+      preservedDataAttributeCount: page.preservedDataAttributeCount,
+      collectedPageCount: pages.length
+    };
+  };
+
+  window.ExternalXhtmlProcessor.reset = function () {
+    pages.length = 0;
+    return true;
+  };
+
+  window.ExternalXhtmlProcessor.getPages = function () {
+    return pages.slice();
   };
 })();
