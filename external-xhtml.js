@@ -16,23 +16,17 @@
     temporaryStyle.textContent = viewerCssText;
     document.head.appendChild(temporaryStyle);
 
-    let hasContainerFontSize = false;
-    let hasContainerLineHeight = false;
-    let hasGlobalFontFamily = false;
+    let hasViewerFontSize = false;
+    let hasViewerLineHeight = false;
+    let hasViewerFontFamily = false;
 
     const inspectRules = rules => {
       for (const rule of rules) {
         if (rule.cssRules) inspectRules(rule.cssRules);
-        if (!rule.selectorText || !rule.style) continue;
-
-        const selectors = rule.selectorText.split(",").map(value => value.trim());
-        if (selectors.includes(".DC1CN")) {
-          hasContainerFontSize ||= rule.style.getPropertyValue("font-size") !== "";
-          hasContainerLineHeight ||= rule.style.getPropertyValue("line-height") !== "";
-        }
-        if (selectors.includes("*")) {
-          hasGlobalFontFamily ||= rule.style.getPropertyValue("font-family") !== "";
-        }
+        if (!rule.style) continue;
+        hasViewerFontSize ||= rule.style.getPropertyValue("font-size") !== "";
+        hasViewerLineHeight ||= rule.style.getPropertyValue("line-height") !== "";
+        hasViewerFontFamily ||= rule.style.getPropertyValue("font-family") !== "";
       }
     };
 
@@ -42,7 +36,7 @@
       temporaryStyle.remove();
     }
 
-    if (!hasContainerFontSize && !hasContainerLineHeight && !hasGlobalFontFamily) {
+    if (!hasViewerFontSize && !hasViewerLineHeight && !hasViewerFontFamily) {
       throw new Error("전달된 CSS에서 뷰어 표시 규칙을 확인하지 못했어.");
     }
 
@@ -89,7 +83,7 @@
     const elements = [clone, ...clone.querySelectorAll("*")];
 
     elements.forEach(element => {
-      if (hasContainerFontSize &&
+      if (hasViewerFontSize &&
           element.hasAttribute("data-original-font-size") &&
           element.style.getPropertyValue("font-size") &&
           hasOriginalDeclaration(element, "font-size")) {
@@ -97,7 +91,7 @@
         removedFontSizeCount++;
       }
 
-      if (hasContainerLineHeight &&
+      if (hasViewerLineHeight &&
           element.hasAttribute("data-original-line-height") &&
           element.style.getPropertyValue("line-height") &&
           hasOriginalDeclaration(element, "line-height")) {
