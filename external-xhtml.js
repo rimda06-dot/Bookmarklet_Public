@@ -12,58 +12,52 @@
       throw new TypeError("원본 CSS 원문이 전달되지 않았어.");
     }
 
-    const temporaryStyle = document.createElement("style");
-    temporaryStyle.textContent = viewerCssText;
-    document.head.appendChild(temporaryStyle);
+    const readCssRules = cssText => {
+      const style = document.createElement("style");
+      style.textContent = cssText;
+      document.head.appendChild(style);
 
-    let hasViewerFontSize = false;
-    let hasViewerLineHeight = false;
-    let hasViewerFontFamily = false;
-
-    const inspectRules = rules => {
-      for (const rule of rules) {
-        if (rule.cssRules) inspectRules(rule.cssRules);
-        if (!rule.style) continue;
-        hasViewerFontSize ||= rule.style.getPropertyValue("font-size") !== "";
-        hasViewerLineHeight ||= rule.style.getPropertyValue("line-height") !== "";
-        hasViewerFontFamily ||= rule.style.getPropertyValue("font-family") !== "";
+      try {
+        return [...style.sheet.cssRules];
+      } catch (error) {
+        throw new Error("CSS를 분석하지 못했어: " + error.message);
+      } finally {
+        style.remove();
       }
     };
 
-    try {
-      inspectRules(temporaryStyle.sheet.cssRules);
-    } finally {
-      temporaryStyle.remove();
+    const viewerRules = readCssRules(viewerCssText);
+    const originalRules = readCssRules(originalCssText);
+    const viewerProperties = new Set();
+
+    const collectViewerProperties = rules => {
+      for (const rule of rules) {
+        if (rule.cssRules) collectViewerProperties(rule.cssRules);
+        if (!rule.style) continue;
+
+        for (let i = 0; i < rule.style.length; i++) {
+          viewerProperties.add(rule.style.item(i));
+        }
+      }
+    };
+
+    collectViewerProperties(viewerRules);
+
+    if (!viewerProperties.size) {
+      throw new Error("전달된 CSS에서 속성을 확인하지 못했어.");
     }
 
-    if (!hasViewerFontSize && !hasViewerLineHeight && !hasViewerFontFamily) {
-      throw new Error("전달된 CSS에서 뷰어 표시 규칙을 확인하지 못했어.");
-    }
-
-    const originalStyle = document.createElement("style");
-    originalStyle.textContent = originalCssText;
-    document.head.appendChild(originalStyle);
-    let originalRules;
-
-    try {
-      originalRules = [...originalStyle.sheet.cssRules];
-    } catch (error) {
-      originalStyle.remove();
-      throw new Error("원본 CSS를 분석하지 못했어: " + error.message);
-    }
-    originalStyle.remove();
-
-    const hasOriginalDeclaration = (element, property) => {
-      const inspectOriginalRules = rules => {
+    const hasOriginalFontSize = element => {
+      const inspectRules = rules => {
         for (const rule of rules) {
           if (rule.cssRules) {
             if (rule.type === CSSRule.MEDIA_RULE &&
                 !window.matchMedia(rule.conditionText).matches) continue;
-            if (inspectOriginalRules(rule.cssRules)) return true;
+            if (inspectRules(rule.cssRules)) return true;
           }
 
           if (!rule.selectorText || !rule.style ||
-              !rule.style.getPropertyValue(property)) continue;
+              !rule.style.getPropertyValue("font-size")) continue;
 
           try {
             if (element.matches(rule.selectorText)) return true;
@@ -74,30 +68,35 @@
         return false;
       };
 
-      return inspectOriginalRules(originalRules);
+      return inspectRules(originalRules);
     };
 
     const clone = sourceBody.cloneNode(true);
-    let removedFontSizeCount = 0;
-    let removedLineHeightCount = 0;
+    let removedViewerPropertyCount = 0;
+    let removedOriginalFontSizeCount = 0;
+    let removedDataAttributeCount = 0;
     const elements = [clone, ...clone.querySelectorAll("*")];
 
     elements.forEach(element => {
-      if (hasViewerFontSize &&
-          element.hasAttribute("data-original-font-size") &&
-          element.style.getPropertyValue("font-size") &&
-          hasOriginalDeclaration(element, "font-size")) {
+      viewerProperties.forEach(property => {
+        if (element.style.getPropertyValue(property)) {
+          element.style.removeProperty(property);
+          removedViewerPropertyCount++;
+        }
+      });
+
+      if (element.style.getPropertyValue("font-size") &&
+          hasOriginalFontSize(element)) {
         element.style.removeProperty("font-size");
-        removedFontSizeCount++;
+        removedOriginalFontSizeCount++;
       }
 
-      if (hasViewerLineHeight &&
-          element.hasAttribute("data-original-line-height") &&
-          element.style.getPropertyValue("line-height") &&
-          hasOriginalDeclaration(element, "line-height")) {
-        element.style.removeProperty("line-height");
-        removedLineHeightCount++;
-      }
+      [...element.attributes].forEach(attribute => {
+        if (attribute.name.startsWith("data-")) {
+          element.removeAttribute(attribute.name);
+          removedDataAttributeCount++;
+        }
+      });
 
       if (element.hasAttribute("style") && !element.getAttribute("style").trim()) {
         element.removeAttribute("style");
