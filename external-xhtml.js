@@ -144,12 +144,9 @@
       filename,
       viewerCssLength: viewerCssText.length,
       originalCssLength: originalCssText.length,
-      removedFontSizeCount,
-      removedLineHeightCount,
-      preservedDataAttributes: elements.reduce(
-        (count, element) => count + [...element.attributes].filter(attr => attr.name.startsWith("data-")).length,
-        0
-      )
+      removedViewerPropertyCount,
+      removedOriginalFontSizeCount,
+      removedDataAttributeCount
     };
   };
 })();
