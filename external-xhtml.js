@@ -78,15 +78,15 @@
 
     const bodyHtml = [...clone.children]
       .map(element => element.outerHTML)
-      .join("\\r\\n");
+      .join("\r\n");
 
     const xhtml =
-      '<?xml version="1.0" encoding="utf-8"?>\\r\\n' +
-      '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN"\\r\\n' +
-      '  "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">\\r\\n' +
-      '<html xmlns="http://www.w3.org/1999/xhtml">\\r\\n' +
-      '<head><title>' + escapeXml(title) + '</title></head>\\r\\n' +
-      '<body>\\r\\n' + bodyHtml + '\\r\\n</body>\\r\\n' +
+      '<?xml version="1.0" encoding="utf-8"?>\r\n' +
+      '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN"\r\n' +
+      '  "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">\r\n' +
+      '<html xmlns="http://www.w3.org/1999/xhtml">\r\n' +
+      '<head><title>' + escapeXml(title) + '</title></head>\r\n' +
+      '<body>\r\n' + bodyHtml + '\r\n</body>\r\n' +
       '</html>';
 
     const filename = title.replace(/[\\\\/:*?"<>|]/g, "_") + ".xhtml";
