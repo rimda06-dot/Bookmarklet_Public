@@ -1,12 +1,15 @@
 (() => {
   "use strict";
 
-  window.ExternalXhtmlProcessor = function (sourceBody, viewerCssText) {
+  window.ExternalXhtmlProcessor = function (sourceBody, viewerCssText, originalCssText) {
     if (!(sourceBody instanceof Element)) {
       throw new TypeError("전달받은 본문 DOM이 올바르지 않아.");
     }
     if (typeof viewerCssText !== "string" || !viewerCssText.trim()) {
       throw new TypeError("뷰어 CSS 원문이 전달되지 않았어.");
+    }
+    if (typeof originalCssText !== "string" || !originalCssText.trim()) {
+      throw new TypeError("원본 CSS 원문이 전달되지 않았어.");
     }
 
     const temporaryStyle = document.createElement("style");
@@ -43,6 +46,44 @@
       throw new Error("전달된 CSS에서 뷰어 표시 규칙을 확인하지 못했어.");
     }
 
+    const originalStyle = document.createElement("style");
+    originalStyle.textContent = originalCssText;
+    document.head.appendChild(originalStyle);
+    let originalRules;
+
+    try {
+      originalRules = [...originalStyle.sheet.cssRules];
+    } catch (error) {
+      originalStyle.remove();
+      throw new Error("원본 CSS를 분석하지 못했어: " + error.message);
+    }
+    originalStyle.remove();
+
+    const hasOriginalDeclaration = (element, property) => {
+      const inspectOriginalRules = rules => {
+        for (const rule of rules) {
+          if (rule.cssRules) {
+            if (rule.conditionText && rule.conditionText.startsWith("not all")) continue;
+            if (rule.conditionText && rule.conditionText.startsWith("screen") &&
+                !window.matchMedia(rule.conditionText).matches) continue;
+            if (inspectOriginalRules(rule.cssRules)) return true;
+          }
+
+          if (!rule.selectorText || !rule.style ||
+              !rule.style.getPropertyValue(property)) continue;
+
+          try {
+            if (element.matches(rule.selectorText)) return true;
+          } catch (error) {
+            continue;
+          }
+        }
+        return false;
+      };
+
+      return inspectOriginalRules(originalRules);
+    };
+
     const clone = sourceBody.cloneNode(true);
     let removedFontSizeCount = 0;
     let removedLineHeightCount = 0;
@@ -51,14 +92,16 @@
     elements.forEach(element => {
       if (hasContainerFontSize &&
           element.hasAttribute("data-original-font-size") &&
-          element.style.getPropertyValue("font-size")) {
+          element.style.getPropertyValue("font-size") &&
+          hasOriginalDeclaration(element, "font-size")) {
         element.style.removeProperty("font-size");
         removedFontSizeCount++;
       }
 
       if (hasContainerLineHeight &&
           element.hasAttribute("data-original-line-height") &&
-          element.style.getPropertyValue("line-height")) {
+          element.style.getPropertyValue("line-height") &&
+          hasOriginalDeclaration(element, "line-height")) {
         element.style.removeProperty("line-height");
         removedLineHeightCount++;
       }
@@ -85,7 +128,8 @@
       '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.1//EN"\r\n' +
       '  "http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd">\r\n' +
       '<html xmlns="http://www.w3.org/1999/xhtml">\r\n' +
-      '<head><title>' + escapeXml(title) + '</title></head>\r\n' +
+      '<head><title>' + escapeXml(title) + '</title>' +
+      '<style type="text/css">' + escapeXml(originalCssText) + '</style></head>\r\n' +
       '<body>\r\n' + bodyHtml + '\r\n</body>\r\n' +
       '</html>';
 
@@ -107,6 +151,7 @@
       elementCount: clone.querySelectorAll("*").length,
       filename,
       viewerCssLength: viewerCssText.length,
+      originalCssLength: originalCssText.length,
       removedFontSizeCount,
       removedLineHeightCount,
       preservedDataAttributes: elements.reduce(
