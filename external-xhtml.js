@@ -74,7 +74,6 @@
     const clone = sourceBody.cloneNode(true);
     let removedViewerPropertyCount = 0;
     let removedOriginalFontSizeCount = 0;
-    let removedDataAttributeCount = 0;
     const elements = [clone, ...clone.querySelectorAll("*")];
 
     elements.forEach(element => {
@@ -91,13 +90,6 @@
         removedOriginalFontSizeCount++;
       }
 
-      [...element.attributes].forEach(attribute => {
-        if (attribute.name.startsWith("data-")) {
-          element.removeAttribute(attribute.name);
-          removedDataAttributeCount++;
-        }
-      });
-
       if (element.hasAttribute("style") && !element.getAttribute("style").trim()) {
         element.removeAttribute("style");
       }
@@ -111,8 +103,9 @@
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&apos;");
 
-    const bodyHtml = [...clone.children]
-      .map(element => element.outerHTML)
+    const serializer = new XMLSerializer();
+    const bodyHtml = [...clone.childNodes]
+      .map(node => serializer.serializeToString(node))
       .join("\r\n");
 
     const xhtml =
@@ -146,7 +139,10 @@
       originalCssLength: originalCssText.length,
       removedViewerPropertyCount,
       removedOriginalFontSizeCount,
-      removedDataAttributeCount
+      preservedDataAttributeCount: elements.reduce(
+        (count, element) => count + [...element.attributes].filter(attr => attr.name.startsWith("data-")).length,
+        0
+      )
     };
   };
 })();
