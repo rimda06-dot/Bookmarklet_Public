@@ -63,8 +63,7 @@
       const inspectOriginalRules = rules => {
         for (const rule of rules) {
           if (rule.cssRules) {
-            if (rule.conditionText && rule.conditionText.startsWith("not all")) continue;
-            if (rule.conditionText && rule.conditionText.startsWith("screen") &&
+            if (rule.type === CSSRule.MEDIA_RULE &&
                 !window.matchMedia(rule.conditionText).matches) continue;
             if (inspectOriginalRules(rule.cssRules)) return true;
           }
